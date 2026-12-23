@@ -1,0 +1,109 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile stored privately under the user's UID.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "displayName": { "type": "string", "description": "User full name." },
+        "email": { "type": "string", "description": "User email address (private to owner)." },
+        "phone": { "type": "string", "description": "Optional default seller phone number." },
+        "city": { "type": "string", "description": "Preferred city in Kyrgyzstan." },
+        "photoUrl": { "type": "string", "description": "Optional avatar URL." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "displayName", "createdAt", "updatedAt"]
+    },
+    "CarListing": {
+      "title": "CarListing",
+      "description": "Vehicle listing posted on the Mashina KG marketplace with optional Cloudinary photo URLs and Finik promotion tier.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Seller Firebase Auth UID." },
+        "brand": { "type": "string", "description": "Car manufacturer brand." },
+        "model": { "type": "string", "description": "Car model name." },
+        "year": { "type": "integer", "description": "Model year (1950..2027)." },
+        "priceUsd": { "type": "integer", "description": "Asking price in USD." },
+        "mileageKm": { "type": "integer", "description": "Odometer mileage in kilometers." },
+        "engineVolume": { "type": "number", "description": "Engine displacement in liters (0 for EV)." },
+        "fuelType": { "type": "string", "enum": ["Бензин", "Дизель", "Гибрид", "Газ", "Электро", "Бензин/Газ"] },
+        "transmission": { "type": "string", "enum": ["Автомат", "Механика", "Вариатор", "Робот"] },
+        "bodyType": { "type": "string", "enum": ["Седан", "Жол тандабас", "Хэтчбек", "Универсал", "Минивэн", "Купе", "Пикап", "Электро"] },
+        "driveType": { "type": "string", "enum": ["Алдыңкы", "Арткы", "Толук"] },
+        "steeringWheel": { "type": "string", "enum": ["Сол руль", "Оң руль"] },
+        "color": { "type": "string", "description": "Exterior color name." },
+        "city": { "type": "string", "description": "City/region in Kyrgyzstan." },
+        "description": { "type": "string", "description": "Seller description of the vehicle." },
+        "sellerName": { "type": "string", "description": "Public display name of seller." },
+        "contactPhone": { "type": "string", "description": "Public contact phone chosen for this listing." },
+        "photoUrls": { "type": "array", "description": "Up to 6 Cloudinary secure image URLs." },
+        "cloudinaryPublicIds": { "type": "array", "description": "Up to 6 optional Cloudinary public IDs." },
+        "status": { "type": "string", "enum": ["ACTIVE", "SOLD"] },
+        "promotionTier": { "type": "string", "enum": ["FREE", "TOP", "VIP", "URGENT", "COLOR"] },
+        "promotionPaymentId": { "type": "string", "description": "Optional Finik payment document ID." },
+        "customsCleared": { "type": "boolean", "description": "Whether the vehicle cleared KG customs." },
+        "negotiable": { "type": "boolean", "description": "Whether price negotiation is welcome." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["userId", "brand", "model", "year", "priceUsd", "mileageKm", "engineVolume", "fuelType", "transmission", "bodyType", "driveType", "steeringWheel", "color", "city", "description", "sellerName", "contactPhone", "photoUrls", "status", "promotionTier", "customsCleared", "negotiable", "createdAt", "updatedAt"]
+    },
+    "FavoriteCar": {
+      "title": "FavoriteCar",
+      "description": "Denormalized reference to a user's saved favorite car listing.",
+      "type": "object",
+      "properties": {
+        "carId": { "type": "string", "description": "Document ID of the favorited car." },
+        "brand": { "type": "string" },
+        "model": { "type": "string" },
+        "year": { "type": "integer" },
+        "priceUsd": { "type": "integer" },
+        "city": { "type": "string" },
+        "thumbnailUrl": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["carId", "brand", "model", "year", "priceUsd", "city", "createdAt"]
+    },
+    "PaymentOrder": {
+      "title": "PaymentOrder",
+      "description": "Finik acquiring payment order for promoting a car listing.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "paymentId": { "type": "string" },
+        "carId": { "type": "string" },
+        "carTitle": { "type": "string" },
+        "planId": { "type": "string", "enum": ["TOP", "VIP", "URGENT", "COLOR"] },
+        "amountKgs": { "type": "integer" },
+        "cardType": { "type": "string", "enum": ["FINIK_QR", "VISA"] },
+        "status": { "type": "string", "enum": ["PENDING", "SUCCEEDED", "FAILED", "CANCELED"] },
+        "mode": { "type": "string", "enum": ["LIVE", "SANDBOX_PREVIEW"] },
+        "checkoutUrl": { "type": "string" },
+        "note": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "paymentId", "carId", "carTitle", "planId", "amountKgs", "cardType", "status", "mode", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profiles isolated by owner UID."
+    },
+    "/cars/{carId}": {
+      "schema": { "$ref": "#/entities/CarListing" },
+      "description": "Marketplace car listings readable when ACTIVE or owned by caller; writable strictly by owner."
+    },
+    "/users/{userId}/favorites/{carId}": {
+      "schema": { "$ref": "#/entities/FavoriteCar" },
+      "description": "User's private saved favorite car listings."
+    },
+    "/users/{userId}/payments/{paymentId}": {
+      "schema": { "$ref": "#/entities/PaymentOrder" },
+      "description": "User's Finik payment orders for listing promotions."
+    }
+  }
+}

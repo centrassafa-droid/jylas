@@ -1,0 +1,10 @@
+<resources>
+    <string name="app_name">Mashina KG</string>
+    <string name="nav_home">Башкы</string>
+    <string name="nav_favorites">Сүйүктүү</string>
+    <string name="nav_add">Кошуу</string>
+    <string name="nav_payments">Finik</string>
+    <string name="nav_profile">Кабинет</string>
+    <string name="sign_in_google">Google аркылуу кирүү</string>
+    <string name="sign_out">Чыгуу</string>
+</resources>

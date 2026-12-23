@@ -1,0 +1,6 @@
+{
+  "name": "Mashina KG",
+  "description": "Кыргызстандагы унаа базары: Firebase, Cloudinary сүрөт жүктөө жана Finik төлөм системасы кошулган толук мобилдик тиркеме.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

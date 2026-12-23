@@ -1,0 +1,261 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Shared Security Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOptionalString(data, field, maxLen) {
+      return !(field in data) || data[field] == null || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidPlanAmount(planId, amountKgs) {
+      return (planId == 'TOP' && amountKgs == 150) ||
+             (planId == 'VIP' && amountKgs == 450) ||
+             (planId == 'URGENT' && amountKgs == 200) ||
+             (planId == 'COLOR' && amountKgs == 100);
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfile(data) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             isOptionalString(data, 'email', 120) &&
+             isOptionalString(data, 'phone', 30) &&
+             isOptionalString(data, 'city', 50) &&
+             isOptionalString(data, 'photoUrl', 500) &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp;
+    }
+
+    function isValidCar(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.brand is string && data.brand.size() >= 1 && data.brand.size() <= 50 &&
+             data.model is string && data.model.size() >= 1 && data.model.size() <= 60 &&
+             data.year is int && data.year >= 1950 && data.year <= 2027 &&
+             data.priceUsd is int && data.priceUsd >= 1 && data.priceUsd <= 10000000 &&
+             data.mileageKm is int && data.mileageKm >= 0 && data.mileageKm <= 5000000 &&
+             data.engineVolume is number && data.engineVolume >= 0 && data.engineVolume <= 12 &&
+             data.fuelType in ['Бензин', 'Дизель', 'Гибрид', 'Газ', 'Электро', 'Бензин/Газ'] &&
+             data.transmission in ['Автомат', 'Механика', 'Вариатор', 'Робот'] &&
+             data.bodyType in ['Седан', 'Жол тандабас', 'Хэтчбек', 'Универсал', 'Минивэн', 'Купе', 'Пикап', 'Электро'] &&
+             data.driveType in ['Алдыңкы', 'Арткы', 'Толук'] &&
+             data.steeringWheel in ['Сол руль', 'Оң руль'] &&
+             data.color is string && data.color.size() >= 1 && data.color.size() <= 40 &&
+             data.city is string && data.city.size() >= 1 && data.city.size() <= 50 &&
+             data.description is string && data.description.size() <= 1500 &&
+             data.sellerName is string && data.sellerName.size() >= 1 && data.sellerName.size() <= 80 &&
+             data.contactPhone is string && data.contactPhone.size() <= 30 &&
+             data.photoUrls is list && data.photoUrls.size() <= 6 &&
+             (data.photoUrls.size() == 0 || (data.photoUrls[0] is string && data.photoUrls[0].size() <= 600)) &&
+             (!('cloudinaryPublicIds' in data) || (data.cloudinaryPublicIds is list && data.cloudinaryPublicIds.size() <= 6 &&
+               (data.cloudinaryPublicIds.size() == 0 || (data.cloudinaryPublicIds[0] is string && data.cloudinaryPublicIds[0].size() <= 200)))) &&
+             data.status in ['ACTIVE', 'SOLD'] &&
+             data.promotionTier in ['FREE', 'TOP', 'VIP', 'URGENT', 'COLOR'] &&
+             isOptionalString(data, 'promotionPaymentId', 128) &&
+             data.customsCleared is bool &&
+             data.negotiable is bool &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp;
+    }
+
+    function isValidFavorite(data, pathCarId) {
+      return data.carId is string && data.carId == pathCarId && isValidId(data.carId) &&
+             data.brand is string && data.brand.size() >= 1 && data.brand.size() <= 50 &&
+             data.model is string && data.model.size() >= 1 && data.model.size() <= 60 &&
+             data.year is int && data.year >= 1950 && data.year <= 2027 &&
+             data.priceUsd is int && data.priceUsd >= 1 && data.priceUsd <= 10000000 &&
+             data.city is string && data.city.size() >= 1 && data.city.size() <= 50 &&
+             isOptionalString(data, 'thumbnailUrl', 600) &&
+             data.createdAt is timestamp;
+    }
+
+    function isValidPaymentOrder(data, pathPaymentId) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.paymentId is string && data.paymentId == pathPaymentId && isValidId(data.paymentId) &&
+             data.carId is string && isValidId(data.carId) &&
+             data.carTitle is string && data.carTitle.size() >= 1 && data.carTitle.size() <= 120 &&
+             data.planId in ['TOP', 'VIP', 'URGENT', 'COLOR'] &&
+             data.amountKgs is int && isValidPlanAmount(data.planId, data.amountKgs) &&
+             data.cardType in ['FINIK_QR', 'VISA'] &&
+             data.status in ['PENDING', 'SUCCEEDED', 'FAILED', 'CANCELED'] &&
+             data.mode in ['LIVE', 'SANDBOX_PREVIEW'] &&
+             isOptionalString(data, 'checkoutUrl', 500) &&
+             isOptionalString(data, 'note', 300) &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp;
+    }
+
+    // --- /users/{userId} (PII Isolated strictly to owner) ---
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if isSignedIn() && request.auth.uid == userId;
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'phone', 'city', 'photoUrl', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming()) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt);
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'phone', 'city', 'photoUrl', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+
+      // --- /users/{userId}/favorites/{carId} ---
+      match /favorites/{carId} {
+        allow get: if isSignedIn() && isValidId(carId) && request.auth.uid == userId;
+        allow list: if isSignedIn() && request.auth.uid == userId;
+
+        allow create: if isSignedIn() &&
+                         isValidId(carId) &&
+                         request.auth.uid == userId &&
+                         incoming().keys().hasAll(['carId', 'brand', 'model', 'year', 'priceUsd', 'city', 'createdAt']) &&
+                         incoming().keys().hasOnly(['carId', 'brand', 'model', 'year', 'priceUsd', 'city', 'thumbnailUrl', 'createdAt']) &&
+                         isValidFavorite(incoming(), carId) &&
+                         isValidTimestamp(incoming().createdAt);
+
+        allow update: if false;
+        allow delete: if isSignedIn() && isValidId(carId) && request.auth.uid == userId;
+      }
+
+      // --- /users/{userId}/payments/{paymentId} ---
+      match /payments/{paymentId} {
+        allow get: if isSignedIn() && isValidId(paymentId) && request.auth.uid == userId;
+        allow list: if isSignedIn() && request.auth.uid == userId;
+
+        allow create: if isSignedIn() &&
+                         isValidId(paymentId) &&
+                         request.auth.uid == userId &&
+                         incoming().keys().hasAll(['userId', 'paymentId', 'carId', 'carTitle', 'planId', 'amountKgs', 'cardType', 'status', 'mode', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'paymentId', 'carId', 'carTitle', 'planId', 'amountKgs', 'cardType', 'status', 'mode', 'checkoutUrl', 'note', 'createdAt', 'updatedAt']) &&
+                         isValidPaymentOrder(incoming(), paymentId) &&
+                         incoming().status == 'PENDING' &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         exists(/databases/$(database)/documents/cars/$(incoming().carId)) &&
+                         get(/databases/$(database)/documents/cars/$(incoming().carId)).data.userId == request.auth.uid;
+
+        allow update: if isSignedIn() &&
+                         isValidId(paymentId) &&
+                         isValidPaymentOrder(incoming(), paymentId) &&
+                         request.auth.uid == userId &&
+                         existing().status == 'PENDING' &&
+                         incoming().userId == existing().userId &&
+                         incoming().paymentId == existing().paymentId &&
+                         incoming().carId == existing().carId &&
+                         incoming().planId == existing().planId &&
+                         incoming().amountKgs == existing().amountKgs &&
+                         incoming().mode == existing().mode &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         (
+                           (incoming().status in ['CANCELED', 'FAILED'] &&
+                             incoming().diff(existing()).affectedKeys().hasOnly(['status', 'note', 'updatedAt'])) ||
+                           (existing().mode == 'SANDBOX_PREVIEW' && incoming().status == 'SUCCEEDED' &&
+                             incoming().diff(existing()).affectedKeys().hasOnly(['status', 'note', 'updatedAt'])) ||
+                           (incoming().status == 'PENDING' &&
+                             incoming().diff(existing()).affectedKeys().hasOnly(['checkoutUrl', 'note', 'updatedAt']))
+                         );
+
+        allow delete: if false;
+      }
+    }
+
+    // --- /cars/{carId} (Marketplace Catalog) ---
+    match /cars/{carId} {
+      allow get: if isSignedIn() && isValidId(carId) &&
+                    (existing().status == 'ACTIVE' || existing().userId == request.auth.uid);
+
+      allow list: if isSignedIn() &&
+                     (resource.data.status == 'ACTIVE' || resource.data.userId == request.auth.uid);
+
+      allow create: if isSignedIn() &&
+                       isValidId(carId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'userId', 'brand', 'model', 'year', 'priceUsd', 'mileageKm', 'engineVolume',
+                         'fuelType', 'transmission', 'bodyType', 'driveType', 'steeringWheel',
+                         'color', 'city', 'description', 'sellerName', 'contactPhone',
+                         'photoUrls', 'status', 'promotionTier', 'customsCleared', 'negotiable',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'brand', 'model', 'year', 'priceUsd', 'mileageKm', 'engineVolume',
+                         'fuelType', 'transmission', 'bodyType', 'driveType', 'steeringWheel',
+                         'color', 'city', 'description', 'sellerName', 'contactPhone',
+                         'photoUrls', 'cloudinaryPublicIds', 'status', 'promotionTier',
+                         'promotionPaymentId', 'customsCleared', 'negotiable',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidCar(incoming()) &&
+                       incoming().status == 'ACTIVE' &&
+                       incoming().promotionTier == 'FREE' &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt);
+
+      allow update: if isSignedIn() &&
+                       isValidId(carId) &&
+                       isValidCar(incoming()) &&
+                       existing().userId == request.auth.uid &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       (
+                         // Action 1: Owner edits vehicle details & photos
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'brand', 'model', 'year', 'priceUsd', 'mileageKm', 'engineVolume',
+                           'fuelType', 'transmission', 'bodyType', 'driveType', 'steeringWheel',
+                           'color', 'city', 'description', 'sellerName', 'contactPhone',
+                           'photoUrls', 'cloudinaryPublicIds', 'customsCleared', 'negotiable', 'updatedAt'
+                         ]) ||
+                         // Action 2: Owner toggles ACTIVE <-> SOLD status
+                         incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) ||
+                         // Action 3: Owner activates promotion linked to their own SUCCEEDED payment order
+                         (incoming().diff(existing()).affectedKeys().hasOnly(['promotionTier', 'promotionPaymentId', 'updatedAt']) &&
+                           incoming().promotionPaymentId is string &&
+                           isValidId(incoming().promotionPaymentId) &&
+                           exists(/databases/$(database)/documents/users/$(request.auth.uid)/payments/$(incoming().promotionPaymentId)) &&
+                           get(/databases/$(database)/documents/users/$(request.auth.uid)/payments/$(incoming().promotionPaymentId)).data.carId == carId &&
+                           get(/databases/$(database)/documents/users/$(request.auth.uid)/payments/$(incoming().promotionPaymentId)).data.planId == incoming().promotionTier &&
+                           get(/databases/$(database)/documents/users/$(request.auth.uid)/payments/$(incoming().promotionPaymentId)).data.status == 'SUCCEEDED')
+                       );
+
+      allow delete: if isSignedIn() && isValidId(carId) && existing().userId == request.auth.uid;
+    }
+  }
+}
